@@ -3,6 +3,7 @@ use crate::{
     detect::{Detection, detect},
     geometry::triangulate,
     spin::{dot_normals, interval_spin},
+    units::{METERS_PER_FOOT, METERS_PER_YARD, MPS_PER_MPH},
 };
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
@@ -12,6 +13,9 @@ use std::{collections::BTreeMap, path::Path};
 pub struct Point {
     pub time_us: u64,
     pub center_m: Vec3,
+    pub downrange_yd: f64,
+    pub left_offset_yd: f64,
+    pub height_ft: f64,
     pub views_used: usize,
     pub observations: BTreeMap<String, Detection>,
     pub reprojection_rms_px: f64,
@@ -23,6 +27,7 @@ pub struct Report {
     pub launch_time_us: u64,
     pub track: Vec<Point>,
     pub velocity_mps: Vec3,
+    pub speed_mph: f64,
     pub speed_mps: f64,
     pub elevation_deg: f64,
     pub azimuth_deg: f64,
@@ -89,6 +94,9 @@ pub fn measure(dir: &Path, capture: &Capture) -> Result<Report> {
         track.push(Point {
             time_us: exposure.time_us,
             center_m: center,
+            downrange_yd: center.x / METERS_PER_YARD,
+            left_offset_yd: center.y / METERS_PER_YARD,
+            height_ft: center.z / METERS_PER_FOOT,
             views_used: views.len(),
             reprojection_rms_px: rms,
             observations: views
@@ -141,13 +149,15 @@ fn fit_shot(
     let velocity = sum / variance;
     let spin = (spin_samples.len() >= 2)
         .then(|| spin_samples.iter().map(|(_, s)| s).sum::<Vec3>() / spin_samples.len() as f64);
+    let speed_mps = velocity.norm();
     Ok(Report {
         exposures,
         rejected_timing_views,
         launch_time_us: origin,
         track,
         velocity_mps: velocity,
-        speed_mps: velocity.norm(),
+        speed_mph: speed_mps / MPS_PER_MPH,
+        speed_mps,
         elevation_deg: velocity.z.atan2(velocity.x.hypot(velocity.y)).to_degrees(),
         azimuth_deg: velocity.y.atan2(velocity.x).to_degrees(),
         spin_rad_s: spin,

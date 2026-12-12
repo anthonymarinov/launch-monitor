@@ -36,7 +36,7 @@ dd { font:600 1.1rem/1.5 var(--font-mono,monospace); margin:0 }
 <div id="cameras"></div>
 <div class="legend"><span class="key" style="--color:var(--green)">Detected center and track</span><span class="key" style="--color:var(--orange)">Detected ball markings</span></div>
 <div class="controls"><button id="play" type="button">Play</button><input id="frame" type="range" min="0" value="0" aria-label="Exposure"><output id="time" for="frame"></output></div>
-<div><div class="plot-head"><h2>Reconstructed flight</h2><select id="plane" aria-label="Flight projection"><option value="2">Side · height</option><option value="1">Top · left offset</option></select></div><canvas id="plot" aria-label="Measured ball position by distance downrange"></canvas></div>
+<div><div class="plot-head"><h2>Reconstructed flight</h2><select id="plane" aria-label="Flight projection"><option value="height_ft">Side · height</option><option value="left_offset_yd">Top · left offset</option></select></div><canvas id="plot" aria-label="Measured ball position by distance downrange"></canvas></div>
 </main>
 <script type="application/json" id="shot"><!--SHOT_DATA--></script>
 <script>
@@ -55,7 +55,7 @@ function element(tag, parent, text) {
 }
 
 for (const [label,value] of [
-    ['Ball speed', report.speed_mps.toFixed(1)+' m/s'],
+    ['Ball speed', report.speed_mph.toFixed(1)+' mph'],
     ['Elevation', report.elevation_deg.toFixed(1)+'°'],
     ['Azimuth', report.azimuth_deg.toFixed(1)+'°'],
     ['Spin', report.spin_rpm === null ? 'Unavailable' : Math.round(report.spin_rpm)+' rpm']
@@ -129,9 +129,10 @@ function drawPlot(index) {
     canvas.width = Math.round(width*ratio); canvas.height = Math.round(height*ratio);
     const ctx = canvas.getContext('2d');
     ctx.scale(ratio,ratio);
-    const axis = Number(byId('plane').value);
-    const [xmin,xmax] = extent(report.track.map(p=>p.center_m[0]));
-    const [ymin,ymax] = extent(report.track.map(p=>p.center_m[axis]));
+    const axis = byId('plane').value;
+    const sideView = axis === 'height_ft';
+    const [xmin,xmax] = extent(report.track.map(p=>p.downrange_yd));
+    const [ymin,ymax] = extent(report.track.map(p=>p[axis]));
     const x = n => 67 + (width-104)*(n-xmin)/(xmax-xmin);
     const y = n => height-34 - (height-58)*(n-ymin)/(ymax-ymin);
     const ink = getComputedStyle(document.body).color;
@@ -139,18 +140,18 @@ function drawPlot(index) {
     ctx.globalAlpha = 0.5;
     ctx.beginPath(); ctx.moveTo(x(xmin),y(ymax)); ctx.lineTo(x(xmin),y(ymin)); ctx.lineTo(x(xmax),y(ymin)); ctx.stroke();
     ctx.globalAlpha = 1;
-    for (const n of [ymin,ymax]) ctx.fillText(n.toFixed(2)+' m',10,y(n)+4);
-    ctx.fillText(axis===2?'Height':'Left offset',10,12);
+    for (const n of [ymin,ymax]) ctx.fillText(n.toFixed(2)+(sideView?' ft':' yd'),10,y(n)+4);
+    ctx.fillText(sideView?'Height':'Left offset',10,12);
     ctx.textAlign='center';
     ctx.fillText(Number(xmin.toFixed(2)).toFixed(2),x(xmin),height-14);
     ctx.fillText(xmax.toFixed(2),x(xmax),height-14);
-    ctx.fillText('Downrange (m)',(width+30)/2,height-8);
+    ctx.fillText('Downrange (yd)',(width+30)/2,height-8);
     ctx.strokeStyle=green; ctx.lineWidth=2; ctx.beginPath();
     let continuous=false;
     for (const e of exposures.slice(0,index+1)) {
-        const pos=points.get(e.time_us)?.center_m;
+        const pos=points.get(e.time_us);
         if (pos) {
-            if (continuous) ctx.lineTo(x(pos[0]),y(pos[axis])); else ctx.moveTo(x(pos[0]),y(pos[axis]));
+            if (continuous) ctx.lineTo(x(pos.downrange_yd),y(pos[axis])); else ctx.moveTo(x(pos.downrange_yd),y(pos[axis]));
         }
         continuous=!!pos;
     }
@@ -158,7 +159,7 @@ function drawPlot(index) {
     const point=points.get(exposures[index].time_us);
     if (point) {
         ctx.fillStyle=green; ctx.beginPath();
-        ctx.arc(x(point.center_m[0]),y(point.center_m[axis]),4.5,0,Math.PI*2); ctx.fill();
+        ctx.arc(x(point.downrange_yd),y(point[axis]),4.5,0,Math.PI*2); ctx.fill();
     }
 }
 

@@ -59,6 +59,31 @@ fn stereo_replay_uses_images_without_ground_truth() {
 }
 
 #[test]
+fn imperial_shot_units_match_the_metric_measurements() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("imperial");
+    success(cli(
+        "simulate",
+        &dir,
+        &["--speed-mph", "100", "--azimuth-deg", "-7"],
+    ));
+    let shot = report("analyze", &dir);
+    let mph = shot["speed_mph"].as_f64().unwrap();
+    assert!((mph - 100.).abs() < 1.);
+    assert!((mph * 0.44704 - shot["speed_mps"].as_f64().unwrap()).abs() < 1e-10);
+    for point in shot["track"].as_array().unwrap() {
+        for (axis, field, meters_per_unit) in [
+            (0, "downrange_yd", 0.9144),
+            (1, "left_offset_yd", 0.9144),
+            (2, "height_ft", 0.3048),
+        ] {
+            let meters = point["center_m"][axis].as_f64().unwrap();
+            assert!((point[field].as_f64().unwrap() * meters_per_unit - meters).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
 fn camera_count_and_missing_views() {
     let temp = tempfile::tempdir().unwrap();
     for count in ["2", "3", "4"] {

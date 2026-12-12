@@ -1,4 +1,5 @@
 use crate::capture::{Camera, Capture, Exposure, Frame, Pixel, Vec3, write_json};
+use crate::units::MPS_PER_MPH;
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use image::{GrayImage, Luma};
@@ -12,6 +13,10 @@ pub struct Simulation {
     pub dir: PathBuf,
     #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(2..=4))]
     pub cameras: u8,
+    /// Launch ball speed in miles per hour.
+    #[arg(long, conflicts_with = "speed_mps")]
+    pub speed_mph: Option<f64>,
+    /// Launch ball speed in meters per second.
     #[arg(long, default_value_t = 55.)]
     pub speed_mps: f64,
     #[arg(long, default_value_t = 14.)]
@@ -171,9 +176,12 @@ impl Shot {
 }
 
 pub fn generate(args: &Simulation) -> Result<()> {
+    let speed_mps = args
+        .speed_mph
+        .map_or(args.speed_mps, |mph| mph * MPS_PER_MPH);
     ensure!(
-        args.speed_mps > 0.
-            && args.speed_mps.is_finite()
+        speed_mps > 0.
+            && speed_mps.is_finite()
             && args.spin_rpm >= 0.
             && args.spin_rpm.is_finite()
             && [args.tilt_deg, args.elevation_deg, args.azimuth_deg]
@@ -189,7 +197,7 @@ pub fn generate(args: &Simulation) -> Result<()> {
     let downrange = Vec3::new(az.cos(), az.sin(), 0.);
     let backspin = downrange.cross(&Vec3::z());
     let shot = Shot {
-        velocity: args.speed_mps * (el.cos() * downrange + el.sin() * Vec3::z()),
+        velocity: speed_mps * (el.cos() * downrange + el.sin() * Vec3::z()),
         spin: args.spin_rpm * std::f64::consts::TAU / 60.
             * (tilt.cos() * backspin + tilt.sin() * Vec3::z()),
         dots: if args.unmarked {

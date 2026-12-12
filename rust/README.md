@@ -13,7 +13,7 @@ cd rust
 cargo run --release --locked -- replay examples/stereo > replay.html
 ```
 
-Open `replay.html` in a browser. Play or scrub the exposures to see each camera's detected center, ball markings and accepted track. Switch between side and top views to inspect the 3D positions in meters. The frame time is relative to the detected launch. Playback advances slowly for inspection. The page embeds its images and runs offline. The [slow-motion camera footage](examples/stereo/stereo-slow.mp4) shows the same input without overlays.
+Open `replay.html` in a browser. Play or scrub the exposures to see each camera's detected center, ball markings and accepted track. Ball speed is displayed in mph. Both projections show downrange distance in yards. The side view shows height in feet, and the top view shows lateral offset in yards. The frame time is relative to the detected launch. Playback advances slowly for inspection. The page embeds its images and runs offline. The [slow-motion camera footage](examples/stereo/stereo-slow.mp4) shows the same input without overlays.
 
 ## Run a virtual shot
 
@@ -29,7 +29,7 @@ cargo test --release --locked
 
 `simulate` creates a new directory, writes the camera calibration and timestamped PNG paths to `capture.json`, and stores the exact trajectory and angular velocity in `truth.json`. Choose a fresh directory for each simulation. The default shot uses two virtual cameras, a short stationary lead-in, and 14 exposures from launch onward at 1,600 frames/s.
 
-`analyze` reads only the manifest and pixels. Its JSON output includes each reconstructed position, contributing view count, reprojection error in pixels, fitted velocity, angles in degrees, spin in RPM, and spin axis in world coordinates. Redirect stdout to save a report. World X points downrange, Y left of the target line, and Z up. A positive spin vector follows the right-hand rule.
+`analyze` reads only the manifest and pixels. Its JSON output includes `speed_mph` and per-frame `downrange_yd`, `left_offset_yd`, and `height_ft` in the calibrated world frame. It also includes the original SI measurements, contributing view count, reprojection error in pixels, fitted velocity, angles in degrees, spin in RPM, and spin axis in world coordinates. Redirect stdout to save a report. World X points downrange, Y left of the target line, and Z up. A positive spin vector follows the right-hand rule.
 
 `evaluate` replays the same images, then compares the result with ground truth. It exits unsuccessfully if less than 80% of exposure groups yield 3D points, position RMSE exceeds 2 mm, launch velocity vector error exceeds 0.75 m/s, spin rate error exceeds 150 RPM, or spin axis error exceeds 5°. For a plain ball the expected spin measurement is null. These thresholds are regression criteria for this simulator.
 
@@ -37,7 +37,7 @@ cargo test --release --locked
 
 ```sh
 cargo run --release -- simulate captures/three --cameras 3 --degraded \
-    --speed-mps 46 --azimuth-deg -7 --spin-rpm 4400 --tilt-deg -27
+    --speed-mph 103 --azimuth-deg -7 --spin-rpm 4400 --tilt-deg -27
 cargo run --release -- evaluate captures/three
 
 cargo run --release -- simulate captures/late --cameras 4 --camera2-delay-us 80

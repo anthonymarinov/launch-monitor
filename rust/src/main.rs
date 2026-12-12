@@ -6,6 +6,7 @@ mod geometry;
 mod replay;
 mod sim;
 mod spin;
+mod units;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
