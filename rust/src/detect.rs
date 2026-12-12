@@ -5,15 +5,16 @@ use image::GrayImage;
 pub struct Detection {
     pub center: Pixel,
     pub dots: Vec<Pixel>,
+    pub clipped: bool,
 }
 
-struct Blob {
+pub(super) struct Blob {
     area: usize,
     sum: Pixel,
-    left: usize,
-    right: usize,
-    top: usize,
-    bottom: usize,
+    pub(super) left: usize,
+    pub(super) right: usize,
+    pub(super) top: usize,
+    pub(super) bottom: usize,
 }
 
 // Consume one four-connected component in a binary mask.
@@ -59,38 +60,84 @@ fn component(mask: &mut [bool], width: usize, start: usize) -> Blob {
     blob
 }
 
-pub fn detect(image: &GrayImage) -> Option<Detection> {
-    let (w, h) = (image.width() as usize, image.height() as usize);
-    let mut bright: Vec<_> = image.as_raw().iter().map(|&v| v >= 155).collect();
-    let mut best = None;
-    for i in 0..bright.len() {
-        if !bright[i] {
-            continue;
-        }
-        let b = component(&mut bright, w, i);
-        let (dx, dy) = (b.right - b.left + 1, b.bottom - b.top + 1);
-        let fill = b.area as f64 / (dx * dy) as f64;
-        if dx.min(dy) < 8
-            || dx.min(dy) as f64 / (dx.max(dy) as f64) < 0.75
-            || !(0.48..=0.90).contains(&fill)
-            || b.left == 0
-            || b.top == 0
-            || b.right + 1 == w
-            || b.bottom + 1 == h
-        {
-            continue;
-        }
-        if best.as_ref().is_none_or(|prev: &Blob| prev.area < b.area) {
-            best = Some(b);
+impl Blob {
+    pub fn center(&self) -> Pixel {
+        Pixel::new(
+            (self.left + self.right) as f64 * 0.5,
+            (self.top + self.bottom) as f64 * 0.5,
+        )
+    }
+    pub fn dimensions(&self) -> (usize, usize) {
+        (self.right - self.left + 1, self.bottom - self.top + 1)
+    }
+    pub fn radius(&self) -> f64 {
+        let (w, h) = self.dimensions();
+        (w + h) as f64 * 0.25
+    }
+    pub fn aspect(&self) -> f64 {
+        let (w, h) = self.dimensions();
+        w.min(h) as f64 / w.max(h) as f64
+    }
+    pub fn fill(&self) -> f64 {
+        let (w, h) = self.dimensions();
+        self.area as f64 / (w * h) as f64
+    }
+    pub fn clipped(&self, image: &GrayImage) -> bool {
+        self.left == 0
+            || self.top == 0
+            || self.right + 1 == image.width() as usize
+            || self.bottom + 1 == image.height() as usize
+    }
+    pub fn tee_score(&self) -> f64 {
+        let roundness = self.aspect() * (self.fill() / 0.75).min(1.) * (0.80 / self.fill()).min(1.);
+        self.area as f64 * roundness.powi(4)
+    }
+}
+
+pub fn blobs(mut mask: Vec<bool>, width: usize) -> Vec<Blob> {
+    let mut found = Vec::new();
+    for i in 0..mask.len() {
+        if mask[i] {
+            let b = component(&mut mask, width, i);
+            let (w, h) = b.dimensions();
+            if w.min(h) >= 8 {
+                found.push(b);
+            }
         }
     }
-    let b = best?;
-    let (bw, bh) = (b.right - b.left + 1, b.bottom - b.top + 1);
-    let center = Pixel::new(
-        (b.left + b.right) as f64 * 0.5,
-        (b.top + b.bottom) as f64 * 0.5,
-    );
-    let radius = (bw + bh) as f64 * 0.25;
+    found
+}
+
+// Estimate the hidden half only when one silhouette edge was cut by the frame.
+fn clipped_axis(low: usize, high: usize, limit: u32, expected: usize) -> f64 {
+    let middle = (low + high) as f64 * 0.5;
+    let half = (expected - 1) as f64 * 0.5;
+    if high - low + 1 >= expected {
+        middle
+    } else if low == 0 {
+        high as f64 - half
+    } else if high + 1 == limit as usize {
+        low as f64 + half
+    } else {
+        middle
+    }
+}
+
+pub fn observation(image: &GrayImage, b: &Blob, last_full_size: (usize, usize)) -> Detection {
+    let w = image.width() as usize;
+    let (bw, bh) = b.dimensions();
+    let center = b.center();
+    if b.clipped(image) {
+        return Detection {
+            center: Pixel::new(
+                clipped_axis(b.left, b.right, image.width(), last_full_size.0),
+                clipped_axis(b.top, b.bottom, image.height(), last_full_size.1),
+            ),
+            dots: Vec::new(),
+            clipped: true,
+        };
+    }
+    let radius = b.radius();
     let mut dark = vec![false; bw * bh];
     for y in 0..bh {
         for x in 0..bw {
@@ -113,5 +160,9 @@ pub fn detect(image: &GrayImage) -> Option<Detection> {
             dots.push(centroid);
         }
     }
-    Some(Detection { center, dots })
+    Detection {
+        center,
+        dots,
+        clipped: false,
+    }
 }

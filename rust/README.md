@@ -48,9 +48,20 @@ The renderer intersects each pixel ray with a moving sphere, rotates an irregula
 
 The regression suite exercises the CLI on temporary image captures. It checks frozen footage, truth-free replay, changes in launch and spin direction, dropped frames with different camera counts, and out-of-sync cameras. A separate geometry test checks disparity and depth using hand-calculated image coordinates.
 
+## Track a single-camera clip
+
+From `rust/`, run the 2D tracker on a short, fixed-camera shot with the ball visible at rest in the first frame and the tee clear in the last frame. This command requires FFmpeg on the executable path.
+
+```sh
+cargo run --release --locked -- track2d ../data/swing.mov > swing-track.json
+cargo test --release --locked --test real_swing -- --ignored
+```
+
+The CLI decodes upright PNGs into a temporary directory and records frame indices, video presentation timestamps in microseconds, and ball observations in pixels. A missing observation is JSON `null`. A partial silhouette has `clipped: true` and uses the last complete silhouette size to estimate its center along the clipped axis. The local regression compares a few frames with approximate hand labels and checks the whole post-exit sequence. The original movie stays in the ignored data directory.
+
 ## How the measurements work
 
-1. Each view independently selects the largest approximately round, bright connected region and locates dark dots inside its silhouette.
+1. Each camera has its own ball tracker. It finds a compact bright region that disappeared between the first and last frame, then uses the cleared tee patch and the original background to isolate foreground motion. Ball size, appearance and predicted center help select a measured outline. Dark surface markings supply spin observations on complete silhouettes.
 2. Each valid ball center defines a ray. The tracker fits the 3D point closest to the rays from all usable views. It rejects poor geometry, points behind cameras, and inconsistent projections.
 3. Two successive intervals of motion above 3 m/s mark the start of the shot. A least-squares fit of the early flight points accounts for gravity. The reported launch time is the start of the first accepted moving interval.
 4. Rays through the dot centers intersect the visible surface of the reconstructed sphere. Mutual nearest-neighbor matches between adjacent exposures supply pairs of surface normals. A rigid rotation fit rejects inconsistent pairs, and the tracker averages angular velocities across accepted intervals. It needs at least two usable spin intervals. Large rotations between frames can cause ambiguous dot matches.
@@ -61,4 +72,11 @@ Use a generated `capture.json` as the input example. Supply one short sequence c
 
 Each exposure group has a nominal `time_us`. Each view lists its camera ID, PNG path relative to the manifest, and actual exposure midpoint `captured_us` on the same clock. Omit missing views. The current timing tolerance is 10 µs from the group time, equivalent to 0.7 mm of travel at 70 m/s. Two accepted views suffice for reconstruction. A third or fourth uses the same input format and solver.
 
-The baseline detector assumes one bright ball against a darker background and clearly resolved dark markings for spin. Calibration acquisition, clock synchronization, lens correction and real-camera capture are hardware integration steps. The generated images use ideal camera calibration and simplified lighting. A first hardware validation would replay the original frames, compare the detected centers against manual labels, and compare launch and spin with independent measurements of the same shots.
+The tracker assumes a fixed camera, a ball brighter than its local background, and clearly resolved markings for spin. Global camera motion, a moving circular distractor at the tee, or an obstructed final tee patch can invalidate acquisition. Calibration acquisition, clock synchronization, lens correction and real-camera capture are hardware integration steps. The generated images use ideal camera calibration and simplified lighting. A first hardware validation would replay the original frames, compare the detected centers against manual labels, and compare launch and spin with independent measurements of the same shots.
+
+
+## Planned club delivery measurements
+
+Keep pre-impact images from every camera. A club tracker can extract identified clubface markers alongside the existing ball observations using the same camera calibration, exposure timestamps and pixel-ray triangulation. Give each club a measured marker layout and a defined face-center reference point. Fit the head pose at each well-observed exposure, then estimate face-center velocity over a short pre-impact window. Its magnitude gives club-head speed in mph, its horizontal direction gives club path, and its vertical angle gives attack angle.
+
+Face angle and dynamic loft also need the face normal. Test those with a rigid multi-marker virtual head of known orientation, including marker occlusion and an unobservable pose. The first physical validation should compare marker tracks and delivery metrics with independent measurements from the same strikes. The current phone clip supports 2D ball tracking only. Foresight also distinguishes the data available with a single club marker and with a multi-marker face layout. [GCQuad user manual](https://support.foresightsports.com/sites/default/files/files/GCQuad_User_Manual.pdf)

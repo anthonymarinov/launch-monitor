@@ -1,8 +1,9 @@
 use crate::{
     capture::{Capture, Vec3, read_json},
-    detect::{Detection, detect},
+    detect::Detection,
     geometry::triangulate,
     spin::{dot_normals, interval_spin},
+    tracker::BallTracker,
     units::{METERS_PER_FOOT, METERS_PER_YARD, MPS_PER_MPH},
 };
 use anyhow::{Context, Result, ensure};
@@ -48,6 +49,23 @@ pub fn measure(dir: &Path, capture: &Capture) -> Result<Report> {
     let mut rejected_timing_views = 0;
     let mut previous = None;
     let mut spin_samples = Vec::new();
+    let mut trackers = BTreeMap::new();
+    for camera in &capture.cameras {
+        let mut frames = capture.exposures.iter().flat_map(|e| {
+            e.views
+                .iter()
+                .filter(move |f| f.camera == camera.id && f.in_sync(e.time_us))
+        });
+        if let Some(first) = frames.next() {
+            let last = frames.next_back().unwrap_or(first);
+            if let Some(tracker) = BallTracker::new(
+                camera.read_image(dir, first)?,
+                &camera.read_image(dir, last)?,
+            ) {
+                trackers.insert(camera.id.as_str(), tracker);
+            }
+        }
+    }
     for exposure in &capture.exposures {
         let mut views = Vec::new();
         for frame in &exposure.views {
@@ -58,20 +76,18 @@ pub fn measure(dir: &Path, capture: &Capture) -> Result<Report> {
                 continue;
             }
             let camera = cameras[frame.camera.as_str()];
-            let path = dir.join(&frame.image);
-            let image = image::open(&path)
-                .with_context(|| format!("reading {}", path.display()))?
-                .into_luma8();
-            ensure!(
-                image.dimensions() == (camera.width, camera.height),
-                "image dimensions disagree with camera {}",
-                camera.id
-            );
-            if let Some(observation) = detect(&image) {
+            let image = camera.read_image(dir, frame)?;
+            if let Some(tracker) = trackers.get_mut(frame.camera.as_str())
+                && let Some(observation) = tracker.observe(&image, frame.captured_us)
+            {
                 views.push((camera, observation));
             }
         }
-        let Some((center, rms)) = triangulate(&views) else {
+        let centers: Vec<_> = views
+            .iter()
+            .map(|(cam, ball)| (*cam, ball.center))
+            .collect();
+        let Some((center, rms)) = triangulate(&centers) else {
             previous = None;
             continue;
         };

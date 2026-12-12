@@ -1,18 +1,15 @@
-use crate::{
-    capture::{Camera, Vec3},
-    detect::Detection,
-};
+use crate::capture::{Camera, Pixel, Vec3};
 use nalgebra::Matrix3;
 
 // Minimize the sum of squared perpendicular distances to the calibrated viewing rays.
-pub fn triangulate(views: &[(&Camera, Detection)]) -> Option<(Vec3, f64)> {
+pub fn triangulate(views: &[(&Camera, Pixel)]) -> Option<(Vec3, f64)> {
     if views.len() < 2 {
         return None;
     }
     let mut lhs = Matrix3::zeros();
     let mut rhs = Vec3::zeros();
-    for (cam, observation) in views {
-        let dir = cam.ray(observation.center);
+    for (cam, pixel) in views {
+        let dir = cam.ray(*pixel);
         let perpendicular = Matrix3::identity() - dir * dir.transpose();
         lhs += perpendicular;
         rhs += perpendicular * cam.center_m;
@@ -22,8 +19,8 @@ pub fn triangulate(views: &[(&Camera, Detection)]) -> Option<(Vec3, f64)> {
     }
     let center = lhs.lu().solve(&rhs)?;
     let mut residual = 0.;
-    for (cam, observation) in views {
-        let error = (cam.project(center)? - observation.center).norm();
+    for (cam, pixel) in views {
+        let error = (cam.project(center)? - pixel).norm();
         if error > 3. {
             return None;
         }
@@ -57,10 +54,7 @@ mod tests {
             center_m: Vec3::new(0.2, 0., 0.),
             ..left.clone()
         };
-        let hit = |x| Detection {
-            center: Pixel::new(x, 215.),
-            dots: vec![],
-        };
+        let hit = |x| Pixel::new(x, 215.);
         // 200 pixels of disparity with a 0.4 m baseline gives 2 m of depth.
         let (center, rms) = triangulate(&[(&left, hit(445.)), (&right, hit(245.))]).unwrap();
         assert!((center - Vec3::new(0.05, -0.05, 2.)).norm() < 1e-10);
