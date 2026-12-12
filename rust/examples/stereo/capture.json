@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "ball_radius_m": 0.02135,
+  "cameras": [
+    {
+      "id": "cam1",
+      "center_m": [
+        -0.12,
+        -0.76,
+        0.24
+      ],
+      "right": [
+        0.9121192856314632,
+        -0.4000391260972287,
+        0.08948243610069587
+      ],
+      "down": [
+        -2.7755575615628914e-17,
+        -0.2182898381081208,
+        -0.9758839821304225
+      ],
+      "forward": [
+        0.40992488187367876,
+        0.8901226006399883,
+        -0.19910637119578684
+      ],
+      "width": 768,
+      "height": 320,
+      "fx": 1070.0,
+      "fy": 1070.0,
+      "cx": 383.5,
+      "cy": 159.5
+    },
+    {
+      "id": "cam2",
+      "center_m": [
+        0.67,
+        -0.63,
+        0.43
+      ],
+      "right": [
+        0.8550721908727611,
+        0.45019185433984704,
+        -0.2572524881941983
+      ],
+      "down": [
+        -5.551115123125783e-17,
+        -0.49613893835683387,
+        -0.8682431421244592
+      ],
+      "forward": [
+        -0.5185089665531891,
+        0.7424105657466117,
+        -0.42423460899806376
+      ],
+      "width": 768,
+      "height": 320,
+      "fx": 1070.0,
+      "fy": 1070.0,
+      "cx": 383.5,
+      "cy": 159.5
+    }
+  ],
+  "exposures": [
+    {
+      "time_us": 0,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 0,
+          "image": "cam1/0000.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 0,
+          "image": "cam2/0000.png"
+        }
+      ]
+    },
+    {
+      "time_us": 625,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 625,
+          "image": "cam1/0001.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 625,
+          "image": "cam2/0001.png"
+        }
+      ]
+    },
+    {
+      "time_us": 1250,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 1250,
+          "image": "cam1/0002.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 1250,
+          "image": "cam2/0002.png"
+        }
+      ]
+    },
+    {
+      "time_us": 1875,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 1875,
+          "image": "cam1/0003.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 1875,
+          "image": "cam2/0003.png"
+        }
+      ]
+    },
+    {
+      "time_us": 2500,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 2500,
+          "image": "cam1/0004.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 2500,
+          "image": "cam2/0004.png"
+        }
+      ]
+    },
+    {
+      "time_us": 3125,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 3125,
+          "image": "cam1/0005.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 3125,
+          "image": "cam2/0005.png"
+        }
+      ]
+    },
+    {
+      "time_us": 3750,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 3750,
+          "image": "cam1/0006.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 3750,
+          "image": "cam2/0006.png"
+        }
+      ]
+    },
+    {
+      "time_us": 4375,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 4375,
+          "image": "cam1/0007.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 4375,
+          "image": "cam2/0007.png"
+        }
+      ]
+    },
+    {
+      "time_us": 5000,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 5000,
+          "image": "cam1/0008.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 5000,
+          "image": "cam2/0008.png"
+        }
+      ]
+    },
+    {
+      "time_us": 5625,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 5625,
+          "image": "cam1/0009.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 5625,
+          "image": "cam2/0009.png"
+        }
+      ]
+    },
+    {
+      "time_us": 6250,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 6250,
+          "image": "cam1/0010.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 6250,
+          "image": "cam2/0010.png"
+        }
+      ]
+    },
+    {
+      "time_us": 6875,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 6875,
+          "image": "cam1/0011.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 6875,
+          "image": "cam2/0011.png"
+        }
+      ]
+    },
+    {
+      "time_us": 7500,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 7500,
+          "image": "cam1/0012.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 7500,
+          "image": "cam2/0012.png"
+        }
+      ]
+    },
+    {
+      "time_us": 8125,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 8125,
+          "image": "cam1/0013.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 8125,
+          "image": "cam2/0013.png"
+        }
+      ]
+    },
+    {
+      "time_us": 8750,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 8750,
+          "image": "cam1/0014.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 8750,
+          "image": "cam2/0014.png"
+        }
+      ]
+    },
+    {
+      "time_us": 9375,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 9375,
+          "image": "cam1/0015.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 9375,
+          "image": "cam2/0015.png"
+        }
+      ]
+    },
+    {
+      "time_us": 10000,
+      "views": [
+        {
+          "camera": "cam1",
+          "captured_us": 10000,
+          "image": "cam1/0016.png"
+        },
+        {
+          "camera": "cam2",
+          "captured_us": 10000,
+          "image": "cam2/0016.png"
+        }
+      ]
+    }
+  ]
+}
