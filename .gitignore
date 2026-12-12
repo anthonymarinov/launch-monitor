@@ -1,6 +1,5 @@
-/build/
-/build-*/
+/target/
 /data/
 /output/
-
-CMakeUserPresets.json
+/captures/
+/replay.html

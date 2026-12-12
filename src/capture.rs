@@ -42,6 +42,19 @@ pub struct Camera {
 }
 
 impl Camera {
+    pub fn read_image(&self, dir: &Path, frame: &Frame) -> Result<image::GrayImage> {
+        let path = dir.join(&frame.image);
+        let image = image::open(&path)
+            .with_context(|| format!("reading {}", path.display()))?
+            .into_luma8();
+        ensure!(
+            image.dimensions() == (self.width, self.height),
+            "image dimensions disagree with camera {}",
+            self.id
+        );
+        Ok(image)
+    }
+
     pub fn ray(&self, p: Pixel) -> Vec3 {
         (self.forward
             + self.right * ((p.x - self.cx) / self.fx)
