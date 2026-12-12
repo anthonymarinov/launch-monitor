@@ -6,7 +6,7 @@ use std::{path::Path, process::Command};
 #[test]
 #[ignore = "requires the local data/swing.mov and ffmpeg"]
 fn local_swing_ball_track() {
-    let video = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data/swing.mov");
+    let video = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/swing.mov");
     assert!(video.exists(), "missing {}", video.display());
     let result = Command::new(env!("CARGO_BIN_EXE_launch-monitor"))
         .arg("track2d")
