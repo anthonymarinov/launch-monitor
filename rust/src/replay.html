@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launch monitor replay</title>
+<style>
+:root { color-scheme: light dark; --green:#20cfa1; --orange:#ffae54 }
+* { box-sizing:border-box }
+body { max-width:1000px; margin:auto; color:var(--foreground,CanvasText); font:14px/1.45 var(--font-sans,system-ui,sans-serif) }
+main { display:grid; gap:12px }
+h1,h2,p,figure { margin:0 }
+h1 { font-size:1.25rem }
+h2,figcaption,label { font-size:.9rem; font-weight:600 }
+header,.controls,.plot-head,.legend { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+header,.plot-head { justify-content:space-between }
+.meta { color:var(--muted-foreground,GrayText); font-size:.85rem }
+#cameras { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr)); gap:12px }
+.stage { position:relative; overflow:hidden; background:#272b2c; border-radius:6px; margin-top:4px }
+.stage img,.stage canvas { position:absolute; inset:0; width:100%; height:100% }
+.stage span { position:absolute; inset:auto 6px 6px; color:white; background:#222c; text-align:center }
+.controls { gap:8px }
+button,select { font:inherit; padding:4px 9px; border:1px solid var(--border,GrayText); border-radius:5px; background:var(--card,Canvas); color:inherit }
+button,input,select { cursor:pointer }
+input { flex:1; min-width:90px }
+output { font-variant-numeric:tabular-nums; min-width:16ch }
+.legend { font-size:.8rem }
+.key::before { content:""; display:inline-block; width:.65em; height:.65em; margin-right:.35em; background:var(--color); border-radius:50% }
+dl { display:flex; flex-wrap:wrap; gap:8px 24px; margin:0 }
+dt { font-size:.8rem; color:var(--muted-foreground,GrayText) }
+dd { font:600 1.1rem/1.5 var(--font-mono,monospace); margin:0 }
+#plot { width:100%; height:140px; display:block }
+</style>
+<main>
+<header><h1>Shot replay</h1><span class="meta" id="coverage"></span></header>
+<dl id="metrics"></dl>
+<div id="cameras"></div>
+<div class="legend"><span class="key" style="--color:var(--green)">Detected center and track</span><span class="key" style="--color:var(--orange)">Detected ball markings</span></div>
+<div class="controls"><button id="play" type="button">Play</button><input id="frame" type="range" min="0" value="0" aria-label="Exposure"><output id="time" for="frame"></output></div>
+<div><div class="plot-head"><h2>Reconstructed flight</h2><select id="plane" aria-label="Flight projection"><option value="2">Side · height</option><option value="1">Top · left offset</option></select></div><canvas id="plot" aria-label="Measured ball position by distance downrange"></canvas></div>
+</main>
+<script type="application/json" id="shot"><!--SHOT_DATA--></script>
+<script>
+'use strict';
+const {cameras, exposures, report} = JSON.parse(document.getElementById('shot').textContent);
+const points = new Map(report.track.map(p => [p.time_us,p]));
+const byId = id => document.getElementById(id);
+const slider = byId('frame');
+const green = '#20cfa1', orange = '#ffae54';
+
+function element(tag, parent, text) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    parent.append(node);
+    return node;
+}
+
+for (const [label,value] of [
+    ['Ball speed', report.speed_mps.toFixed(1)+' m/s'],
+    ['Elevation', report.elevation_deg.toFixed(1)+'°'],
+    ['Azimuth', report.azimuth_deg.toFixed(1)+'°'],
+    ['Spin', report.spin_rpm === null ? 'Unavailable' : Math.round(report.spin_rpm)+' rpm']
+]) {
+    const cell = element('div',byId('metrics'));
+    element('dt',cell,label);
+    element('dd',cell,value);
+}
+byId('coverage').textContent = report.track.length+' / '+exposures.length+' exposures reconstructed';
+
+const panels = cameras.map(camera => {
+    const figure = element('figure',byId('cameras'));
+    element('figcaption',figure,camera.id);
+    const stage = element('div',figure);
+    stage.className = 'stage';
+    stage.style.aspectRatio = camera.width+' / '+camera.height;
+    const img = element('img',stage);
+    img.alt = 'Input frame from '+camera.id;
+    const canvas = element('canvas',stage);
+    canvas.width = camera.width;
+    canvas.height = camera.height;
+    const status = element('span',stage);
+    return {camera,img,canvas,status};
+});
+
+function drawCamera(panel,index) {
+    const {camera,img,canvas,status} = panel;
+    const exposure = exposures[index];
+    const view = exposure.views[camera.id];
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    img.hidden = !view?.png;
+    status.textContent = !view ? 'Missing frame' : !view.png ? 'Outside timing tolerance' : '';
+    if (img.hidden) return;
+    img.src = 'data:image/png;base64,' + view.png;
+    const observed = points.get(exposure.time_us)?.observations[camera.id];
+    if (!observed) { status.textContent = 'No accepted observation'; return; }
+    ctx.beginPath();
+    let continuous = false;
+    for (const e of exposures.slice(0,index+1)) {
+        const center = points.get(e.time_us)?.observations[camera.id]?.center;
+        if (center) {
+            if (continuous) ctx.lineTo(...center); else ctx.moveTo(...center);
+        }
+        continuous = !!center;
+    }
+    ctx.strokeStyle = green;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    const [x,y] = observed.center;
+    ctx.beginPath();
+    ctx.moveTo(x-10,y); ctx.lineTo(x+10,y);
+    ctx.moveTo(x,y-10); ctx.lineTo(x,y+10);
+    ctx.stroke();
+    ctx.strokeStyle = orange;
+    ctx.lineWidth = 2;
+    for (const [u,v] of observed.dots) {
+        ctx.beginPath(); ctx.arc(u,v,3.5,0,2*Math.PI); ctx.stroke();
+    }
+}
+
+function extent(values) {
+    let min = 0, max = 0;
+    for (const v of values) { min = Math.min(min,v); max = Math.max(max,v); }
+    return [min,Math.max(min+0.01,max)];
+}
+
+function drawPlot(index) {
+    const canvas = byId('plot');
+    const width = canvas.clientWidth, height = canvas.clientHeight, ratio = devicePixelRatio || 1;
+    canvas.width = Math.round(width*ratio); canvas.height = Math.round(height*ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(ratio,ratio);
+    const axis = Number(byId('plane').value);
+    const [xmin,xmax] = extent(report.track.map(p=>p.center_m[0]));
+    const [ymin,ymax] = extent(report.track.map(p=>p.center_m[axis]));
+    const x = n => 67 + (width-104)*(n-xmin)/(xmax-xmin);
+    const y = n => height-34 - (height-58)*(n-ymin)/(ymax-ymin);
+    const ink = getComputedStyle(document.body).color;
+    ctx.font = '11px system-ui'; ctx.fillStyle = ink; ctx.strokeStyle = ink;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.moveTo(x(xmin),y(ymax)); ctx.lineTo(x(xmin),y(ymin)); ctx.lineTo(x(xmax),y(ymin)); ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (const n of [ymin,ymax]) ctx.fillText(n.toFixed(2)+' m',10,y(n)+4);
+    ctx.fillText(axis===2?'Height':'Left offset',10,12);
+    ctx.textAlign='center';
+    ctx.fillText(Number(xmin.toFixed(2)).toFixed(2),x(xmin),height-14);
+    ctx.fillText(xmax.toFixed(2),x(xmax),height-14);
+    ctx.fillText('Downrange (m)',(width+30)/2,height-8);
+    ctx.strokeStyle=green; ctx.lineWidth=2; ctx.beginPath();
+    let continuous=false;
+    for (const e of exposures.slice(0,index+1)) {
+        const pos=points.get(e.time_us)?.center_m;
+        if (pos) {
+            if (continuous) ctx.lineTo(x(pos[0]),y(pos[axis])); else ctx.moveTo(x(pos[0]),y(pos[axis]));
+        }
+        continuous=!!pos;
+    }
+    ctx.stroke();
+    const point=points.get(exposures[index].time_us);
+    if (point) {
+        ctx.fillStyle=green; ctx.beginPath();
+        ctx.arc(x(point.center_m[0]),y(point.center_m[axis]),4.5,0,Math.PI*2); ctx.fill();
+    }
+}
+
+function draw() {
+    const index = Number(slider.value);
+    const ms = (exposures[index].time_us-report.launch_time_us)/1000;
+    byId('time').textContent = (index+1)+' / '+exposures.length+' · '+(ms>=0?'+':'')+ms.toFixed(3)+' ms';
+    panels.forEach(panel=>drawCamera(panel,index));
+    drawPlot(index);
+}
+slider.max=exposures.length-1;
+slider.value=Math.floor(exposures.length/2);
+let timer;
+function pause() { clearInterval(timer); timer=undefined; byId('play').textContent='Play'; }
+byId('play').onclick=()=>{
+    if (timer !== undefined) { pause(); return; }
+    if (Number(slider.value)===Number(slider.max)) slider.value=0;
+    draw();
+    byId('play').textContent='Pause';
+    timer=setInterval(()=>{
+        slider.value=Number(slider.value)+1;
+        draw();
+        if (slider.value===slider.max) pause();
+    },160);
+};
+slider.oninput=()=>{ pause(); draw(); };
+byId('plane').onchange=draw;
+window.addEventListener('resize',draw);
+draw();
+</script>
+</html>
